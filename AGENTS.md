@@ -101,3 +101,12 @@ git push origin main
 - worktree를 쓰면 폴더가 여러 개가 됩니다. 지금 어느 폴더에서 작업 중인지 `pwd`로 항상 확인하는 습관을 들이면 좋습니다.
 - worktree는 **커밋된 상태**를 기준으로 새로 만들어집니다. 아직 커밋 안 한 변경사항은 새 worktree에 안 들어가니, 먼저 커밋부터 하고 worktree를 만드는 게 안전합니다.
 - 배포 직후 404/예전 파일이 보이면 엣지 캐시 때문. 1~2분 뒤 또는 `?v=숫자` 붙여 재확인.
+
+## 백엔드 메모 (gitupsik-mail)
+- 메일 발송: Gmail SMTP (worker-mailer), 발신 yjunclaude@gmail.com. secret: GMAIL_USER, GMAIL_APP_PW. nodejs_compat 필요. 하루 약 500통 제한.
+- 흐름: 누구나 로그인(/login/request → /login/verify) → 구독은 선택(/subscribe, 세션 토큰 필수). /me로 로그인 이메일 확인. 이메일은 소문자로 저장.
+- SUBS 레코드: verified, subscribed. cron과 공지는 subscribed===false면 건너뜀. 해지는 삭제하지 않고 subscribed:false로 바꿈.
+- 해지 링크: /unsubscribe?email=..&t=(UNSUB_SECRET HMAC, 만료 없음). GET은 확인 화면만 보여주고, POST로만 해지.
+- /test는 ADMIN_PW 필요.
+- 요청 제한: D1 rate_limit 테이블(k, n, reset_at). 로그인은 이메일당 3회, IP당 30회/10분. KV로 세면 반영이 늦어서 D1을 씀.
+- KV 확인 시 401이 나오면 npx wrangler login부터 다시.
