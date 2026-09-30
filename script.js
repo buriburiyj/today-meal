@@ -290,7 +290,7 @@ async function subscribe() {
       method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, (getSession() || {}).token ? { Authorization: 'Bearer ' + getSession().token } : {}),
       body: JSON.stringify({ email, ...currentSchool, lat: myLat, lon: myLon, grade, classNm })
     });
-    if (data.ok) { msg.style.color = '#16a34a'; msg.textContent = '✅ ' + data.msg; localStorage.setItem('myEmail', email); loadAcademies(email); loadDdays(email); }
+    if (data.ok) { msg.style.color = '#16a34a'; msg.textContent = '✅ ' + data.msg; localStorage.setItem('myEmail', email); if ((data.msg || '').includes('구독 완료')) localStorage.setItem('mySubscribed', '1'); renderGuide(); loadAcademies(email); loadDdays(email); }
     else { msg.style.color = '#ef4444'; msg.textContent = '❌ ' + data.msg; }
   } catch (e) { msg.style.color = '#ef4444'; msg.textContent = '❌ 오류가 났어. 잠시 후 다시 시도해줘.'; }
 }
@@ -320,7 +320,7 @@ function handleLoginCallback() {
   fetchJson(`${WORKER_URL}/me`, { headers: { Authorization: 'Bearer ' + sessionToken } }).then(d => {
     if (!d || !d.ok || !d.email) return;
     localStorage.setItem('mySession', JSON.stringify({ token: sessionToken, email: d.email }));
-    localStorage.setItem('myEmail', d.email);
+    localStorage.setItem('myEmail', d.email); localStorage.setItem('mySubscribed', d.subscribed ? '1' : '0');
     const ei = document.getElementById('emailInput'); if (ei && !ei.value) ei.value = d.email;
     const lm = document.getElementById('loginMsg');
     if (lm && !d.subscribed) { lm.style.color = '#16a34a'; lm.textContent = '✅ 로그인됐어! 매일 아침 메일도 받으려면 위에서 학년·반 고르고 [구독하기]를 눌러줘.'; }
@@ -810,3 +810,72 @@ window.addEventListener('beforeunload', e => {
     e.returnValue = '';
   }
 });
+
+
+// ===== 구독 해지 (로그인 상태) =====
+async function unsubscribeMe() {
+  const msg = document.getElementById('subMsg');
+  const ss = getSession();
+  if (!ss || !ss.token) { msg.style.color = '#ef4444'; msg.textContent = '❌ 위에서 로그인한 다음 눌러줘!'; return; }
+  if (!confirm('매일 아침 메일을 그만 받을까?')) return;
+  try {
+    const d = await fetchJson(`${WORKER_URL}/unsubscribe`, { method: 'POST', headers: { Authorization: 'Bearer ' + ss.token } });
+    msg.style.color = d.ok ? '#16a34a' : '#ef4444'; msg.textContent = (d.ok ? '✅ ' : '❌ ') + d.msg;
+    if (d.ok) localStorage.setItem('mySubscribed', '0');
+  } catch (e) { msg.style.color = '#ef4444'; msg.textContent = '❌ 오류가 났어. 잠시 후 다시 시도해줘.'; }
+}
+
+// ===== 처음 온 사람 안내 =====
+function guideState() {
+  const hasSchool = typeof currentSchool !== 'undefined' && !!(currentSchool && currentSchool.schoolCode);
+  const hasGC = typeof grade !== 'undefined' && !!grade && typeof classNm !== 'undefined' && !!classNm;
+  const loggedIn = !!(getSession() || {}).token;
+  const subscribed = localStorage.getItem('mySubscribed') === '1';
+  return { hasSchool, hasGC, loggedIn, subscribed };
+}
+function goSettings(id) {
+  switchTab('settings');
+  const el = document.getElementById(id);
+  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.focus(), 400); }
+}
+function renderGuide() {
+  const card = document.getElementById('guideCard');
+  if (!card) return;
+  if (localStorage.getItem('guideHidden') === '1') { card.style.display = 'none'; return; }
+  const g = guideState();
+  const steps = [
+    { done: g.hasSchool && g.hasGC, label: '우리 학교 찾고 학년·반 고르기',
+      btn: g.hasSchool ? null : ['학교 검색하기', "document.getElementById('q').focus()"] },
+    { done: g.loggedIn, label: '이메일로 로그인 (비밀번호 없음! 메일 속 버튼만 누르면 끝)',
+      btn: ['로그인하러 가기', "goSettings('loginEmailInput')"] },
+    { done: g.subscribed, label: '[구독하기] → 매일 아침 7시에 급식·시간표·날씨 메일 도착',
+      btn: ['구독하러 가기', "goSettings('emailInput')"] },
+  ];
+  if (steps.every(x => x.done)) { card.style.display = 'none'; return; }
+  const cur = steps.findIndex(x => !x.done);
+  card.style.display = '';
+  card.innerHTML = '<div class="card-title">👋 처음 왔다면 이렇게!</div>' +
+    steps.map((x, i) => {
+      const showBtn = i === cur && x.btn && (i === 0 || steps[0].done);
+      return `<div style="display:flex;gap:8px;margin:10px 0;opacity:${x.done || i === cur ? 1 : .45}">
+        <b style="min-width:22px">${x.done ? '✅' : (i + 1) + '.'}</b>
+        <div style="flex:1">${x.label}${showBtn ? `<br><button style="margin-top:6px" onclick="${x.btn[1]}">${x.btn[0]}</button>` : ''}</div></div>`;
+    }).join('') +
+    '<div class="msg" style="margin-top:8px;line-height:1.6">📩 메일은 <b>yjunclaude@gmail.com</b>에서 와요. 안 보이면 스팸함도 확인!<br>' +
+    '📲 홈 화면에 추가하면 앱처럼 쓸 수 있어요<br>(갤럭시: 메뉴 ⋮ → 홈 화면에 추가 · 아이폰: Safari 공유 → 홈 화면에 추가)</div>' +
+    '<div style="text-align:right;margin-top:6px"><span style="font-size:12px;color:#94a3b8;cursor:pointer" onclick="localStorage.setItem(\'guideHidden\',\'1\');renderGuide()">안내 닫기</span></div>';
+}
+(function initGuide() {
+  const ss = getSession();
+  if (ss && ss.token) {
+    fetchJson(`${WORKER_URL}/me`, { headers: { Authorization: 'Bearer ' + ss.token } })
+      .then(d => { if (d && d.ok) localStorage.setItem('mySubscribed', d.subscribed ? '1' : '0'); renderGuide(); })
+      .catch(() => {});
+  }
+  renderGuide();
+  const timer = setInterval(() => {
+    renderGuide();
+    const g = guideState();
+    if (localStorage.getItem('guideHidden') === '1' || (g.hasSchool && g.hasGC && g.loggedIn && g.subscribed)) clearInterval(timer);
+  }, 1500);
+})();

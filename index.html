@@ -37,6 +37,8 @@
       <div id="airContent"></div>
     </div>
 
+    <div class="glass" id="guideCard" style="display:none"></div>
+
     <div class="glass" id="searchCard">
       <div class="card-title">🏫 우리 학교 찾기</div>
       <input id="q" placeholder="학교 이름 검색 (예: 불로초)" onkeydown="if(event.key==='Enter')searchSchool()">
@@ -97,13 +99,6 @@
 
       <div class="tab-panel" data-panel="settings">
         <div class="glass">
-          <div class="subscribe-box">
-            <div class="label">📬 매일 아침 메일로 받기</div>
-            <div class="desc">이메일을 넣으면 매일 아침 7시에 급식·날씨·시간표를 보내드려요. (학년·반을 먼저 골라주세요)</div>
-            <input id="emailInput" type="email" placeholder="이메일 주소 입력">
-            <button onclick="subscribe()">구독하기</button>
-            <div class="msg" id="subMsg"></div>
-          </div>
           <div class="login-box">
             <div class="label">🔑 로그인</div>
             <div class="desc">아래 학원·디데이를 저장하려면 로그인이 필요해요. 이메일로 로그인 링크를 보내드려요 (비밀번호 없음).</div>
@@ -117,9 +112,17 @@
             </div>
             <div class="msg" id="loginMsg"></div>
           </div>
+          <div class="subscribe-box">
+            <div class="label">📬 매일 아침 메일로 받기</div>
+            <div class="desc">이메일을 넣으면 매일 아침 7시에 급식·날씨·시간표를 보내드려요. (위에서 로그인한 다음 누르면 바로 구독돼요)</div>
+            <input id="emailInput" type="email" placeholder="이메일 주소 입력">
+            <button onclick="subscribe()">구독하기</button>
+            <button class="btn-logout" onclick="unsubscribeMe()" style="margin-top:6px">구독 해지</button>
+            <div class="msg" id="subMsg"></div>
+          </div>
           <div class="academy-box">
             <div class="label">🎒 내 학원 일정</div>
-            <div class="desc">먼저 구독하고, 학원을 추가하면 매일 아침 메일에 그날 학원이 나와요.</div>
+            <div class="desc">로그인하고 학원을 추가하면 매일 아침 메일에 그날 학원이 나와요.</div>
             <input id="acName" placeholder="학원 이름 (예: 수학학원)">
             <div class="day-row" id="dayRow"></div>
             <input id="acTime" type="time">
